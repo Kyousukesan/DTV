@@ -44,6 +44,8 @@ data class PlayerUiState(
     val danmakuStyle: DanmakuStyle = DanmakuStyle(),
     /** True while switching line (re-fetch StreamInfo) without leaving the room. */
     val switching: Boolean = false,
+    /** Followed (live-first) + recent rooms for in-player quick channel switching. */
+    val quickChannels: List<Streamer> = emptyList(),
 ) {
     val canCycleQuality: Boolean get() = (info?.variants?.size ?: 0) > 1
     val canCycleLine: Boolean get() = (info?.lines?.size ?: 0) > 1
@@ -79,6 +81,7 @@ class PlayerViewModel(
             danmakuEnabled = danmakuSupported && library.isDanmakuEnabled(),
             danmakuSupported = danmakuSupported,
             danmakuStyle = library.getDanmakuStyle(),
+            quickChannels = buildQuickChannels(library),
         ),
     )
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
@@ -191,8 +194,13 @@ class PlayerViewModel(
         if (variants.size <= 1) return
         val currentId = ui.selected?.id
         val idx = variants.indexOfFirst { it.id == currentId }.let { if (it < 0) 0 else it }
-        val next = variants[(idx + 1) % variants.size]
-        if (next.id == currentId && next.url == ui.selected?.url) return
+        selectQuality(variants[(idx + 1) % variants.size])
+    }
+
+    /** Direct quality selection from the player side sheet. */
+    fun selectQuality(next: StreamVariant) {
+        val ui = _state.value
+        if (next.id == ui.selected?.id && next.url == ui.selected?.url) return
         _state.update {
             it.copy(
                 selected = next,
@@ -212,8 +220,14 @@ class PlayerViewModel(
         if (lines.size <= 1 || roomId == "test") return
         val current = ui.selectedLineId
         val idx = lines.indexOfFirst { it.id == current }.let { if (it < 0) 0 else it }
-        val nextLine = lines[(idx + 1) % lines.size]
-        if (nextLine.id == current && ui.switching) return
+        selectLine(lines[(idx + 1) % lines.size].id)
+    }
+
+    /** Direct CDN line selection from the player side sheet. */
+    fun selectLine(lineId: String) {
+        val ui = _state.value
+        if (roomId == "test" || lineId.isBlank()) return
+        if (lineId == ui.selectedLineId && !ui.switching) return
         val keepQuality = ui.selected?.id.orEmpty()
         viewModelScope.launch {
             _state.update {
@@ -221,11 +235,11 @@ class PlayerViewModel(
                     switching = true,
                     chromeVisible = true,
                     error = null,
-                    selectedLineId = nextLine.id,
+                    selectedLineId = lineId,
                 )
             }
             try {
-                val info = api.getStreamInfo(roomId, nextLine.id)
+                val info = api.getStreamInfo(roomId, lineId)
                 if (!info.isLive) {
                     stopDanmakuSession()
                     _state.update {
@@ -242,13 +256,13 @@ class PlayerViewModel(
                 }
                 val selected = pickVariant(info.variants, keepQuality)
                     ?: throw IllegalStateException("没有可播放清晰度")
-                val lineId = resolveLineId(info, nextLine.id)
+                val resolvedLine = resolveLineId(info, lineId)
                 _state.update {
                     it.copy(
                         switching = false,
                         info = info,
                         selected = selected,
-                        selectedLineId = lineId,
+                        selectedLineId = resolvedLine,
                         notLive = false,
                         error = null,
                         followed = library.isFollowed(platformId, info.roomId),
@@ -285,7 +299,12 @@ class PlayerViewModel(
         val nowFollowed = library.toggleFollow(
             streamer.copy(platform = streamer.platform.ifBlank { platform.id }),
         )
-        _state.update { it.copy(followed = nowFollowed) }
+        _state.update {
+            it.copy(
+                followed = nowFollowed,
+                quickChannels = buildQuickChannels(library),
+            )
+        }
     }
 
     fun setChromeVisible(visible: Boolean) {
@@ -428,5 +447,15 @@ class PlayerViewModel(
 
     companion object {
         private const val MAX_DANMAKU_BUFFER = 80
+
+        private fun buildQuickChannels(library: LibraryStore): List<Streamer> {
+            val follows = library.loadFollows()
+            val liveFollows = follows.filter { it.isLive }
+            val recent = library.loadRecent()
+            val offlineFollows = follows.filter { !it.isLive }
+            return (liveFollows + recent + offlineFollows)
+                .distinctBy { "${it.platform.lowercase()}:${it.id}" }
+                .take(24)
+        }
     }
 }

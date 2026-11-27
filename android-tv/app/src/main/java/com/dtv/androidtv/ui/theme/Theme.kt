@@ -6,10 +6,10 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
 
-private val Background = Color(0xFF0B1020)
-private val SurfaceBg = Color(0xFF141B2D)
+private val Background = Color(0xFF0D0F14)
+private val SurfaceBg = Color(0xFF181C26)
 private val Accent = Color(0xFFE94560)
-private val OnBg = Color(0xFFE8ECF5)
+private val OnBg = Color(0xFFF0F2F7)
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -23,7 +23,7 @@ fun DtvTvTheme(content: @Composable () -> Unit) {
             onBackground = OnBg,
             surface = SurfaceBg,
             onSurface = OnBg,
-            border = Color(0xFF2A3550),
+            border = Color(0xFF2B3242),
         ),
         content = content,
     )

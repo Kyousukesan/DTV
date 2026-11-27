@@ -8,18 +8,28 @@ import androidx.compose.ui.unit.dp
  * No mouse/hover assumptions — spacing is for DPAD readability only.
  */
 object TvLayout {
-    val SafeHorizontal = 56.dp
-    val SafeVertical = 40.dp
-    val RowSpacing = 26.dp
-    val CardSpacing = 18.dp
-    val SectionTitleBottom = 12.dp
+    val SafeHorizontal = 48.dp
+    val SafeVertical = 32.dp
+    val RailCollapsedWidth = 76.dp
+    val RailExpandedWidth = 188.dp
+    val RowSpacing = 22.dp
+    val CardSpacing = 16.dp
+    val SectionTitleBottom = 10.dp
     val SectionGap = 14.dp
-    val ButtonPaddingH = 22.dp
-    val ButtonPaddingV = 12.dp
-    val HeaderBottom = 18.dp
+    val ButtonPaddingH = 18.dp
+    val ButtonPaddingV = 10.dp
+    val HeaderBottom = 16.dp
 
     val ScreenPadding = PaddingValues(
         start = SafeHorizontal,
+        top = SafeVertical,
+        end = SafeHorizontal,
+        bottom = SafeVertical,
+    )
+
+    /** Right-hand content padding when paired with the left Navigation Rail. */
+    val ContentPadding = PaddingValues(
+        start = 24.dp,
         top = SafeVertical,
         end = SafeHorizontal,
         bottom = SafeVertical,

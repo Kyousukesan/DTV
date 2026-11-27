@@ -89,6 +89,17 @@ fun DtvTvNav(
                 roomId = roomId,
                 fallbackNickname = nickname,
                 onBack = { nav.popBackStack() },
+                onSwitchRoom = { nextRoom ->
+                    val nextPlatform = nextRoom.platform.ifBlank { catalog.active.id }
+                    if (nextPlatform.equals(platform, ignoreCase = true) && nextRoom.id == roomId) {
+                        return@PlayerScreen
+                    }
+                    nav.navigate(
+                        "player/$nextPlatform/${nextRoom.id}?nickname=${android.net.Uri.encode(nextRoom.nickname)}",
+                    ) {
+                        popUpTo(Routes.PLAYER) { inclusive = true }
+                    }
+                },
             )
         }
     }

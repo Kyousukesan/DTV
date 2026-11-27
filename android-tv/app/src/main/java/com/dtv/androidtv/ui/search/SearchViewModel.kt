@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.dtv.androidtv.data.PlatformCatalog
+import com.dtv.androidtv.data.library.LibraryStore
 import com.dtv.androidtv.data.model.LivePlatform
 import com.dtv.androidtv.data.model.SearchHit
 import com.dtv.androidtv.data.model.Streamer
@@ -19,16 +20,19 @@ data class SearchUiState(
     val query: String = "",
     val loading: Boolean = false,
     val hits: List<SearchHit> = emptyList(),
+    val history: List<String> = emptyList(),
     val error: String? = null,
     val hint: String = "输入主播昵称或房间号",
 )
 
 class SearchViewModel(
     private val catalog: PlatformCatalog,
+    private val library: LibraryStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         SearchUiState(
             platform = catalog.active,
+            history = library.loadSearchHistory(),
             hint = hintFor(catalog.active),
         ),
     )
@@ -55,6 +59,11 @@ class SearchViewModel(
         _state.update { it.copy(query = query) }
     }
 
+    fun clearHistory() {
+        library.clearSearchHistory()
+        _state.update { it.copy(history = emptyList()) }
+    }
+
     fun search(raw: String = _state.value.query) {
         val keyword = raw.trim()
         _state.update { it.copy(query = keyword) }
@@ -63,11 +72,20 @@ class SearchViewModel(
             _state.update { it.copy(loading = false, hits = emptyList(), error = null) }
             return
         }
+        library.recordSearchHistory(keyword)
         val platform = _state.value.platform
         searchJob = viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
+            _state.update {
+                it.copy(
+                    loading = true,
+                    error = null,
+                    history = library.loadSearchHistory(),
+                )
+            }
             try {
+                // Sort live streamers first so TV users immediately see watchable rooms.
                 val hits = catalog.api(platform).search(keyword)
+                    .sortedByDescending { it.isLive }
                 _state.update {
                     it.copy(
                         loading = false,
@@ -102,10 +120,11 @@ class SearchViewModel(
 
     class Factory(
         private val catalog: PlatformCatalog,
+        private val library: LibraryStore,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            SearchViewModel(catalog) as T
+            SearchViewModel(catalog, library) as T
     }
 
     companion object {

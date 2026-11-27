@@ -145,6 +145,37 @@ class LibraryStore(context: Context) {
 
     fun recentCount(): Int = loadRecent().size
 
+    fun loadSearchHistory(): List<String> {
+        val raw = prefs.getString(KEY_SEARCH_HISTORY, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val v = arr.optString(i).trim()
+                    if (v.isNotEmpty()) add(v)
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    @Synchronized
+    fun recordSearchHistory(query: String) {
+        val clean = query.trim()
+        if (clean.isEmpty()) return
+        val next = listOf(clean) +
+            loadSearchHistory().filterNot { it.equals(clean, ignoreCase = true) }
+        val arr = JSONArray()
+        next.take(MAX_SEARCH_HISTORY).forEach { arr.put(it) }
+        prefs.edit().putString(KEY_SEARCH_HISTORY, arr.toString()).apply()
+    }
+
+    @Synchronized
+    fun clearSearchHistory() {
+        prefs.edit().remove(KEY_SEARCH_HISTORY).apply()
+    }
+
     private fun readList(key: String): List<Streamer> {
         val raw = prefs.getString(key, null) ?: return emptyList()
         return try {
@@ -198,11 +229,13 @@ class LibraryStore(context: Context) {
         private const val PREFS_NAME = "dtv_tv_library"
         private const val KEY_FOLLOWS = "follows"
         private const val KEY_RECENT = "recent"
+        private const val KEY_SEARCH_HISTORY = "search_history"
         private const val KEY_DANMAKU_ENABLED = "danmaku_enabled"
         private const val KEY_DANMAKU_FONT_PX = "danmaku_font_px"
         private const val KEY_DANMAKU_OPACITY = "danmaku_opacity"
         private const val KEY_DANMAKU_DURATION_MS = "danmaku_duration_ms"
         const val MAX_FOLLOWS = 40
         const val MAX_RECENT = 24
+        const val MAX_SEARCH_HISTORY = 10
     }
 }

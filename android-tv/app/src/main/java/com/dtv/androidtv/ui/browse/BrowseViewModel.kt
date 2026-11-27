@@ -19,11 +19,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Primary navigation destination in the TV left rail. */
+sealed interface BrowseTab {
+    data object MyLibrary : BrowseTab
+    data class Platform(val platform: LivePlatform) : BrowseTab
+}
+
 /**
  * Home browse state aligned with desktop [HomeScreen]:
- * platform → cate1 group → cate2 category → paged streamer grid.
+ * left rail tab (我的 / platform) → cate1 group → cate2 category → paged streamer grid.
  */
 data class BrowseUiState(
+    val activeTab: BrowseTab = BrowseTab.Platform(LivePlatform.DOUYU),
     val loading: Boolean = true,
     val loadingMore: Boolean = false,
     val refreshingLibrary: Boolean = false,
@@ -48,7 +55,10 @@ data class BrowseUiState(
     val focusGroup: Int = 0,
     val focusCategory: Int = 0,
     val focusPlatform: Int = 0,
-)
+) {
+    val liveFollows: List<Streamer> get() = follows.filter { it.isLive }
+    val offlineFollows: List<Streamer> get() = follows.filter { !it.isLive }
+}
 
 class BrowseViewModel(
     private val catalog: PlatformCatalog,
@@ -56,6 +66,7 @@ class BrowseViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         BrowseUiState(
+            activeTab = BrowseTab.Platform(catalog.active),
             platform = catalog.active,
             follows = library.loadFollows(),
             recent = library.loadRecent(),
@@ -68,14 +79,34 @@ class BrowseViewModel(
         refresh()
     }
 
+    fun selectTab(tab: BrowseTab) {
+        when (tab) {
+            is BrowseTab.MyLibrary -> {
+                _state.update { it.copy(activeTab = BrowseTab.MyLibrary) }
+                refreshLibraryMeta()
+            }
+            is BrowseTab.Platform -> {
+                val idx = LivePlatform.entries.indexOf(tab.platform).coerceAtLeast(0)
+                _state.update { it.copy(activeTab = tab) }
+                selectPlatform(tab.platform, idx)
+            }
+        }
+    }
+
     fun selectPlatform(platform: LivePlatform, index: Int) {
         if (platform == _state.value.platform && _state.value.rooms.isNotEmpty()) {
-            _state.update { it.copy(focusPlatform = index) }
+            _state.update {
+                it.copy(
+                    activeTab = BrowseTab.Platform(platform),
+                    focusPlatform = index,
+                )
+            }
             return
         }
         catalog.active = platform
         _state.update {
             it.copy(
+                activeTab = BrowseTab.Platform(platform),
                 platform = platform,
                 focusPlatform = index,
                 focusGroup = 0,
