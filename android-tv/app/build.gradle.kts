@@ -12,9 +12,8 @@ android {
         applicationId = "com.dtv.androidtv"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        // LT-22: keep screen on during Player (past LT-21 home grid).
-        versionName = "0.2.0-lt22"
+        versionCode = 2
+        versionName = "0.3.0"
         // TV leanback launcher + DPAD; phone install not a Slice-1 goal.
         vectorDrawables.useSupportLibrary = true
     }
